@@ -1,5 +1,6 @@
 import { DEFAULT_LENGTH, breakOff } from '@civ-clone/core-agreement/agreeing';
 import { pactsOf, protectorsOf, protects } from '../protectors';
+import Criterion from '@civ-clone/core-rule/Criterion';
 import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
@@ -7,6 +8,7 @@ import MutualProtectionTerm from '../MutualProtectionTerm';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
@@ -50,6 +52,7 @@ describe('MutualProtectionTerm', (): void => {
     expect(protects(game, one, two)).equal(true);
     expect(protects(game, two, one)).equal(true);
     expect(protects(game, one, three)).equal(false);
+    expect(protects(game, one, one)).equal(false);
     expect(pactsOf(game, three)).length(0);
   });
 
@@ -95,10 +98,13 @@ describe('MutualProtectionTerm', (): void => {
     await carryOut(pact(one, two), game.rules);
 
     for (let i = 0; i < DEFAULT_LENGTH; i++) {
-      expect(protects(game, one, two)).equal(true);
-      expect(protects(game, two, one)).equal(true);
-      game.rules.process(TurnStart, one);
-      game.rules.process(TurnStart, two);
+      // Neither's obligation ends before the other's, though one's turns do.
+      [one, two].forEach((player) => {
+        expect(protects(game, one, two)).equal(true);
+        expect(protects(game, two, one)).equal(true);
+        expect(checkDeal(pact(two, one), game.rules)!.reason).equal('invalid');
+        game.rules.process(TurnStart, player);
+      });
     }
 
     expect(protectorsOf(game, one)).length(0);
@@ -126,6 +132,27 @@ describe('MutualProtectionTerm', (): void => {
     expect([choices(one, two), choices(two, one)]).eql([0, 0]);
     expect(checkDeal(pact(two, one), game.rules)!.reason).equal('invalid');
     expect(choices(one, three)).equal(1);
+  });
+
+  it('is only what is asked for as itself, and has no say in the rest', async (): Promise<void> => {
+    class LoanTerm extends Term {
+      runs(): boolean {
+        return true;
+      }
+    }
+
+    const { game, one, two, pact } = setUp(),
+      loan = (): Deal => new Deal(one, two, new LoanTerm(one, two));
+
+    expect(choicesOf(one, two, LoanTerm, game.rules)).length(0);
+    game.rules.register(
+      new TermValid(
+        new Criterion((term: Term): boolean => term instanceof LoanTerm),
+        new Effect((): boolean => true)
+      )
+    );
+    await carryOut(pact(one, two), game.rules);
+    expect(checkDeal(loan(), game.rules)).equal(null);
   });
 
   it('is known to a saved game', (): void => {

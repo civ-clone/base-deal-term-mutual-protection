@@ -13,9 +13,8 @@ import { protects } from './protectors';
 export const register = (game: Game): void => {
   game.classes.register(MutualProtectionTerm);
 
-  // Not while either still has to come to the other's aid.
   const canSign = (from: Player, to: Player): boolean =>
-    from !== to && !protects(game, from, to) && !protects(game, to, from);
+    from !== to && !protects(game, from, to);
 
   game.rules.register(
     new TermChoices(

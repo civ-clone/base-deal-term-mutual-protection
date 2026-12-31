@@ -6,7 +6,7 @@ export declare const pactsOf: (
   game: Pick<Game, 'extension'>,
   player: Player
 ) => Agreement[];
-/** Whether `player` has to come to `other`'s aid, for now. */
+/** Whether `player` has to come to `other`'s aid, for now, as `other` has to come to theirs. */
 export declare const protects: (
   game: Pick<Game, 'extension'>,
   player: Player,
